@@ -10,6 +10,9 @@ ONE SCREEN, FIVE BANDS
 FIND ANY STATION
 Search tens of thousands of stations by name, genre, country, language, region or codec. Duplicates are removed automatically.
 
+TOUR THE WORLD
+Turn the vintage radio dials of the "Around the world" tuner: pick a continent, a country and a city, and discover what is on air there. Prefer lists? Switch to the modern view with the knob.
+
 LISTEN YOUR WAY
 • Background playback with lock-screen and notification controls
 • Next / previous buttons (notification, headset, car) switch between your favorites
@@ -21,7 +24,7 @@ LISTEN YOUR WAY
 SIMPLE AND PRIVATE
 No account, no ads, no tracking. Your favorites and history stay on your device.
 
-Available in English, French and Russian.
+Available in more than 40 languages.
 
 CREDITS
 Station directory: Radio Browser (radio-browser.info), a free, community-run database.

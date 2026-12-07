@@ -10,6 +10,9 @@ UN ÉCRAN, CINQ BANDES
 TROUVEZ N'IMPORTE QUELLE STATION
 Recherchez parmi des dizaines de milliers de stations par nom, genre, pays, langue, région ou codec. Les doublons sont retirés automatiquement.
 
+FAITES LE TOUR DU MONDE
+Tournez les cadrans de vieux poste du tuner « Tour du monde » : choisissez un continent, un pays et une ville, et découvrez ce qui passe à l’antenne là-bas. Vous préférez des listes ? Passez à la vue moderne d’un tour de bouton.
+
 ÉCOUTEZ COMME VOUS VOULEZ
 • Lecture en arrière-plan, commandes sur l'écran verrouillé et dans la notification
 • Boutons suivant / précédent (notification, casque, voiture) pour passer d'un favori à l'autre
@@ -21,7 +24,7 @@ Recherchez parmi des dizaines de milliers de stations par nom, genre, pays, lang
 SIMPLE ET RESPECTUEUSE
 Pas de compte, pas de pub, pas de suivi. Vos favoris et votre historique restent sur votre appareil.
 
-Disponible en français, anglais et russe.
+Disponible dans plus de 40 langues.
 
 CRÉDITS
 Annuaire des stations : Radio Browser (radio-browser.info), base libre tenue par la communauté.
