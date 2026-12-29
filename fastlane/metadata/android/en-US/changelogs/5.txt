@@ -1,0 +1,1 @@
+New: Android Auto support (favorites, recently played, local stations, search and voice). Up to 50 favorites. Fixed a crash when closing the app during DLNA playback.

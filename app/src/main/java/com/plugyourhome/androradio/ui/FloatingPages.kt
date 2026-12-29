@@ -113,7 +113,7 @@ internal fun FloatingPage(
 }
 
 /**
- * Liste complète des 20 favoris. Chaque case : Enregistrer (y place la station choisie)
+ * Liste complète des 50 favoris. Chaque case : Enregistrer (y place la station choisie)
  * et Supprimer. Les cases libres sont marquées « Vide ».
  */
 @Composable
