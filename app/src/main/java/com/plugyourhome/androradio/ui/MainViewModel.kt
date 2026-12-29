@@ -183,7 +183,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         .map { it.take(RECENT_COUNT) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    /** 20 cases de favoris (null = vide). */
+    /** 50 cases de favoris (null = vide). */
     val favorites: StateFlow<List<Station?>> = store.favorites
 
     /** Station affichée en haut : celle du lecteur, sinon la dernière écoutée. */

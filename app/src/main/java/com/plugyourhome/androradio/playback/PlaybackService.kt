@@ -29,7 +29,13 @@ import com.plugyourhome.androradio.dlna.DlnaCommands
 import com.plugyourhome.androradio.dlna.DlnaDevice
 import com.plugyourhome.androradio.dlna.DlnaPlayer
 import com.plugyourhome.androradio.dlna.RemoteOutput
-import androidx.media3.session.MediaSessionService
+import androidx.media3.session.LibraryResult
+import androidx.media3.session.MediaLibraryService
+import androidx.media3.session.MediaLibraryService.LibraryParams
+import androidx.media3.session.MediaLibraryService.MediaLibrarySession
+import com.google.common.collect.ImmutableList
+import com.plugyourhome.androradio.R
+import java.util.Locale
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.plugyourhome.androradio.AndroRadioApp
@@ -51,9 +57,14 @@ import kotlinx.coroutines.launch
  * la gestion du focus audio et la reprise de la dernière station.
  */
 @OptIn(UnstableApi::class)
-class PlaybackService : MediaSessionService() {
+class PlaybackService : MediaLibraryService() {
 
-    private var mediaSession: MediaSession? = null
+    private var mediaSession: MediaLibrarySession? = null
+
+    /** Stations déjà présentées à Android Auto (stations locales, recherche) : retrouvées par leur identifiant. */
+    private val knownStations = HashMap<String, Station>()
+    private var localStations: List<Station>? = null
+    private val searchResults = HashMap<String, List<Station>>()
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val handler = Handler(Looper.getMainLooper())
     private var retryCount = 0
@@ -107,13 +118,12 @@ class PlaybackService : MediaSessionService() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 
-        mediaSession = MediaSession.Builder(this, NowPlayingPlayer(sessionPlayer))
+        mediaSession = MediaLibrarySession.Builder(this, NowPlayingPlayer(sessionPlayer), SessionCallback())
             .setSessionActivity(openApp)
-            .setCallback(SessionCallback())
             .build()
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = mediaSession
 
     /**
      * Appli fermée depuis les applis récentes : on arrête tout (téléphone, Cast et DLNA)
@@ -211,7 +221,7 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
-    private inner class SessionCallback : MediaSession.Callback {
+    private inner class SessionCallback : MediaLibrarySession.Callback {
 
         /** Retire les commandes de déplacement dans le flux : la barre de progression disparaît. */
         override fun onConnect(
@@ -223,7 +233,7 @@ class PlaybackService : MediaSessionService() {
                     // Seule notre appli peut basculer la lecture vers un appareil DLNA.
                     if (controller.packageName == packageName) {
                         setAvailableSessionCommands(
-                            MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
+                            MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
                                 .add(SessionCommand(DlnaCommands.CONNECT, Bundle.EMPTY))
                                 .add(SessionCommand(DlnaCommands.DISCONNECT, Bundle.EMPTY))
                                 .add(SessionCommand(DlnaCommands.SET_VOLUME, Bundle.EMPTY))
@@ -271,6 +281,8 @@ class PlaybackService : MediaSessionService() {
         /**
          * Lancer une station charge en fait la liste des favoris autour d'elle,
          * pour que ⏮ ⏭ passent à la favorite précédente / suivante.
+         * Android Auto n'envoie que l'identifiant de la station (ou une recherche vocale) :
+         * on retrouve la station à partir de ce qu'on lui a présenté.
          */
         override fun onSetMediaItems(
             mediaSession: MediaSession,
@@ -279,8 +291,25 @@ class PlaybackService : MediaSessionService() {
             startIndex: Int,
             startPositionMs: Long,
         ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
-            val station = mediaItems.singleOrNull()?.let { Station.fromMetadata(it.mediaMetadata) }
+            val item = mediaItems.singleOrNull()
+            val query = item?.requestMetadata?.searchQuery
+            if (query != null) {
+                // « Ok Google, mets <station> sur AndroRadio »
+                return serviceScope.future {
+                    store.awaitLoaded()
+                    val found: Station? = if (query.isBlank()) {
+                        store.recent.value.firstOrNull() ?: store.favorites.value.firstOrNull { it != null }
+                    } else {
+                        app.api.searchEverywhere(query, VOICE_SEARCH_LIMIT).firstOrNull()
+                    }
+                    val station = found ?: throw UnsupportedOperationException("No station for \"$query\"")
+                    startedFromCar(station)
+                    playlistAround(station)
+                }
+            }
+            val station = item?.let { Station.fromMetadata(it.mediaMetadata) ?: stationFor(it.mediaId) }
                 ?: return super.onSetMediaItems(mediaSession, controller, mediaItems, startIndex, startPositionMs)
+            if (controller.packageName != packageName) startedFromCar(station)
             return Futures.immediateFuture(playlistAround(station))
         }
 
@@ -291,11 +320,79 @@ class PlaybackService : MediaSessionService() {
             mediaItems: MutableList<MediaItem>,
         ): ListenableFuture<MutableList<MediaItem>> {
             val resolved = mediaItems.map { item ->
-                Station.fromMetadata(item.mediaMetadata)?.toMediaItem()
+                (Station.fromMetadata(item.mediaMetadata) ?: stationFor(item.mediaId))?.toMediaItem()
                     ?: item.requestMetadata.mediaUri?.let { item.buildUpon().setUri(it).build() }
                     ?: item
             }.toMutableList()
             return Futures.immediateFuture(resolved)
+        }
+
+        // --- Android Auto : dossiers Favoris, Derniers écoutés, Stations locales + recherche ---
+
+        override fun onGetLibraryRoot(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<MediaItem>> =
+            Futures.immediateFuture(LibraryResult.ofItem(folder(ROOT_ID, getString(R.string.app_name)), params))
+
+        override fun onGetChildren(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            parentId: String,
+            page: Int,
+            pageSize: Int,
+            params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = serviceScope.future {
+            store.awaitLoaded()
+            val items = when (parentId) {
+                ROOT_ID -> listOf(
+                    folder(FAVORITES_ID, getString(R.string.band_favorites)),
+                    folder(RECENT_ID, getString(R.string.band_recent)),
+                    folder(LOCAL_ID, localFolderTitle()),
+                )
+                FAVORITES_ID -> store.favorites.value.filterNotNull().map { it.toMediaItem() }
+                RECENT_ID -> store.recent.value.map { it.toMediaItem() }
+                LOCAL_ID -> loadLocalStations().map { it.toMediaItem() }
+                else -> emptyList()
+            }
+            LibraryResult.ofItemList(items.paged(page, pageSize), params)
+        }
+
+        override fun onGetItem(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            mediaId: String,
+        ): ListenableFuture<LibraryResult<MediaItem>> {
+            val item = stationFor(mediaId)?.toMediaItem()
+            return Futures.immediateFuture(
+                item?.let { LibraryResult.ofItem(it, null) } ?: LibraryResult.ofError(SessionError.ERROR_BAD_VALUE),
+            )
+        }
+
+        override fun onSearch(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            query: String,
+            params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<Void>> = serviceScope.future {
+            val results = runCatching { app.api.searchEverywhere(query, CAR_SEARCH_LIMIT) }.getOrDefault(emptyList())
+            results.forEach { knownStations[it.uuid] = it }
+            searchResults[query] = results
+            session.notifySearchResultChanged(browser, query, results.size, params)
+            LibraryResult.ofVoid()
+        }
+
+        override fun onGetSearchResult(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            query: String,
+            page: Int,
+            pageSize: Int,
+            params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
+            val items = searchResults[query].orEmpty().map { it.toMediaItem() }
+            return Futures.immediateFuture(LibraryResult.ofItemList(items.paged(page, pageSize), params))
         }
 
         /** « Lecture » depuis un casque Bluetooth ou les commandes système après redémarrage. */
@@ -395,8 +492,65 @@ class PlaybackService : MediaSessionService() {
         )
     }
 
+    /** Station connue du service : favoris, historique, puis ce qui a été montré à Android Auto. */
+    private fun stationFor(id: String): Station? {
+        if (id.isBlank()) return null
+        return store.favorites.value.firstOrNull { it?.uuid == id }
+            ?: store.recent.value.firstOrNull { it.uuid == id }
+            ?: knownStations[id]
+    }
+
+    /** Écoute lancée depuis la voiture (ou la voix) : elle rejoint l'historique, comme dans l'appli. */
+    private fun startedFromCar(station: Station) {
+        store.addRecent(station)
+        serviceScope.launch { runCatching { app.api.registerClick(station.uuid) } }
+    }
+
+    private val countryCode: String
+        get() = android.content.res.Resources.getSystem().configuration.locales[0].country.orEmpty()
+
+    private fun localFolderTitle(): String {
+        val code = countryCode
+        return if (code.isEmpty()) getString(R.string.band_popular)
+        else getString(R.string.band_local, Locale("", code).displayCountry)
+    }
+
+    /** Stations populaires du pays du téléphone, chargées une fois par session de service. */
+    private suspend fun loadLocalStations(): List<Station> {
+        localStations?.let { return it }
+        val list = runCatching { app.api.popular(countryCode.ifEmpty { null }, CAR_LOCAL_LIMIT) }.getOrDefault(emptyList())
+        list.forEach { knownStations[it.uuid] = it }
+        if (list.isNotEmpty()) localStations = list
+        return list
+    }
+
+    private fun folder(id: String, title: String): MediaItem = MediaItem.Builder()
+        .setMediaId(id)
+        .setMediaMetadata(
+            MediaMetadata.Builder()
+                .setTitle(title)
+                .setIsBrowsable(true)
+                .setIsPlayable(false)
+                .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_RADIO_STATIONS)
+                .build(),
+        )
+        .build()
+
+    private fun <T> List<T>.paged(page: Int, pageSize: Int): ImmutableList<T> {
+        if (pageSize <= 0 || pageSize == Int.MAX_VALUE) return ImmutableList.copyOf(this)
+        val from = (page.toLong() * pageSize).coerceAtMost(size.toLong()).toInt()
+        return ImmutableList.copyOf(subList(from, (from + pageSize).coerceAtMost(size)))
+    }
+
     companion object {
         private const val MAX_RETRIES = 3
+        private const val ROOT_ID = "root"
+        private const val FAVORITES_ID = "favorites"
+        private const val RECENT_ID = "recent"
+        private const val LOCAL_ID = "local"
+        private const val CAR_LOCAL_LIMIT = 50
+        private const val CAR_SEARCH_LIMIT = 30
+        private const val VOICE_SEARCH_LIMIT = 10
         private const val RETRY_DELAY_MS = 2_000L
     }
 }

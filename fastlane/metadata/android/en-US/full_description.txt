@@ -3,7 +3,7 @@ AndroRadio is a simple and fast internet radio player. Everything fits on one sc
 ONE SCREEN, FIVE BANDS
 • Now playing: station, artist, song and album cover
 • Recently played: your last 10 stations
-• Favorites: 20 slots, reorder them by drag and drop
+• Favorites: 50 slots, reorder them by drag and drop
 • Local stations: popular stations of your country, refresh for more
 • Controls: Play/Stop button, volume, Cast
 
@@ -14,6 +14,7 @@ LISTEN YOUR WAY
 • Background playback with lock-screen and notification controls
 • Next / previous buttons (notification, headset, car) switch between your favorites
 • Play on Chromecast / Google TV (Google Cast) and on DLNA devices: amplifiers, speakers, TVs
+• Android Auto: favorites, recently played, local stations and search on your car screen
 • Automatic reconnection if a stream drops
 • MP3, AAC, OGG and HLS streams
 • Phone and tablet layouts

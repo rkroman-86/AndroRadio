@@ -1,0 +1,1 @@
+Nouveau : compatible Android Auto (favoris, derniers écoutés, stations locales, recherche et voix). Jusqu’à 50 favoris. Correction d’un plantage à la fermeture pendant une diffusion DLNA.

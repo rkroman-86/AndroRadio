@@ -3,7 +3,7 @@ AndroRadio est un lecteur de radio internet simple et rapide. Tout tient sur un 
 UN ÉCRAN, CINQ BANDES
 • En cours : station, artiste, titre et pochette d'album
 • Derniers écoutés : vos 10 dernières stations
-• Favoris : 20 cases, à réordonner par glisser-déposer
+• Favoris : 50 cases, à réordonner par glisser-déposer
 • Stations locales : les stations populaires de votre pays, à renouveler d'un geste
 • Commandes : bouton Lecture/Stop, volume, diffusion
 
@@ -14,6 +14,7 @@ Recherchez parmi des dizaines de milliers de stations par nom, genre, pays, lang
 • Lecture en arrière-plan, commandes sur l'écran verrouillé et dans la notification
 • Boutons suivant / précédent (notification, casque, voiture) pour passer d'un favori à l'autre
 • Diffusion vers Chromecast / Google TV (Google Cast) et vers les appareils DLNA : amplis, enceintes, TV
+• Android Auto : favoris, derniers écoutés, stations locales et recherche sur l’écran de la voiture
 • Reconnexion automatique si un flux décroche
 • Flux MP3, AAC, OGG et HLS
 • Affichage adapté au téléphone et à la tablette

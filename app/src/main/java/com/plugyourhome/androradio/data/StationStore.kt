@@ -15,7 +15,7 @@ import kotlinx.serialization.encodeToString
 import java.io.File
 
 /**
- * Favoris (20 cases fixes, une case peut être vide) et historique d'écoute,
+ * Favoris (50 cases fixes, une case peut être vide) et historique d'écoute,
  * persistés en JSON dans le stockage privé de l'appli. Aucune donnée ne quitte l'appareil.
  */
 class StationStore(context: Context, private val scope: CoroutineScope) {
@@ -101,7 +101,7 @@ class StationStore(context: Context, private val scope: CoroutineScope) {
     }
 
     companion object {
-        const val FAVORITE_SLOTS = 20
+        const val FAVORITE_SLOTS = 50
         private const val MAX_RECENT = 30
     }
 }
